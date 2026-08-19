@@ -67,7 +67,7 @@ func NewAssetStore(baseDir string) *AssetStore {
 
 // SaveToStaging writes an uploaded file to the staging directory and returns
 // the permanent-path format (/assets/{gamePublicID}/{uuid}.{ext}). The actual
-// file lives under {baseDir}/_staging/{uuid}.{ext} until MoveToPermanent is called.
+// file lives under {baseDir}/_staging/{uuid}.{ext} until MoveToPermanentWithStatus is called.
 func (s *AssetStore) SaveToStaging(
 	gamePublicID string,
 	assetType string,
@@ -128,16 +128,10 @@ func (s *AssetStore) SaveToStaging(
 	return "/" + filepath.ToSlash(filepath.Join("assets", dir, filename)), nil
 }
 
-// MoveToPermanent moves a file from the staging directory to the permanent
-// game-specific directory. permanentPath is the /assets/{gamePublicID}/{filename} format.
-func (s *AssetStore) MoveToPermanent(permanentPath string, gamePublicID string) (string, error) {
-	path, _, err := s.MoveToPermanentWithStatus(permanentPath, gamePublicID)
-	return path, err
-}
-
-// MoveToPermanentWithStatus is the same operation as MoveToPermanent, but also
-// reports whether a staging file was actually moved. Callers can use that bit
-// to compensate if a later database operation fails.
+// MoveToPermanentWithStatus moves a file from the staging directory to the
+// permanent game-specific directory and reports whether a staging file was
+// actually moved. Callers can use that bit to compensate if a later database
+// operation fails. permanentPath is the /assets/{gamePublicID}/{filename} format.
 func (s *AssetStore) MoveToPermanentWithStatus(permanentPath string, gamePublicID string) (string, bool, error) {
 	dir, filename, err := parsePermanentAssetPath(permanentPath)
 	if err != nil {
@@ -233,18 +227,6 @@ func (s *AssetStore) AssetExists(assetPath string) bool {
 		if _, err := os.Stat(stagingPath); err == nil {
 			return true
 		}
-	}
-	return false
-}
-
-// StagedAssetExists reports whether the exact game-scoped staging path exists.
-func (s *AssetStore) StagedAssetExists(assetPath string) bool {
-	stagingPath, err := s.StagingPath(assetPath)
-	if err != nil {
-		return false
-	}
-	if _, err := os.Stat(stagingPath); err == nil {
-		return true
 	}
 	return false
 }

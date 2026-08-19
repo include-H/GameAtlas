@@ -30,12 +30,12 @@ func TestAssetReconcileServiceRemovesMissingReferencesForSingleGame(t *testing.T
 	writeServicesAssetFile(t, assetsDir, "reconcile-game", "video-a.mp4", []byte("video"))
 
 	service := NewAssetReconcileService(config.Config{AssetsDir: assetsDir}, db)
-	changed, err := service.ReconcileGameMissingAssets(gameID)
+	changed, err := service.ReconcileAllMissingAssets()
 	if err != nil {
-		t.Fatalf("ReconcileGameMissingAssets returned error: %v", err)
+		t.Fatalf("ReconcileAllMissingAssets returned error: %v", err)
 	}
-	if !changed {
-		t.Fatal("ReconcileGameMissingAssets changed = false, want true")
+	if changed != 1 {
+		t.Fatalf("ReconcileAllMissingAssets changed = %d, want 1 affected game", changed)
 	}
 
 	game := mustLoadServicesGame(t, db, gameID)

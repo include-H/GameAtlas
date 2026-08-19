@@ -72,14 +72,6 @@ func (s *AssetReconcileService) ReconcileAllMissingAssets() (int, error) {
 	return changed, nil
 }
 
-// ReconcileGameMissingAssets reconciles a single game's asset references.
-// NOTE: currently only exercised by tests; production startup uses ReconcileAllMissingAssets.
-func (s *AssetReconcileService) ReconcileGameMissingAssets(gameID int64) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.reconcileGameMissingAssetsTx(gameID)
-}
-
 func (s *AssetReconcileService) loadGameIDsWithAssetReferences() ([]int64, error) {
 	var gameIDs []int64
 	if err := s.db.Select(&gameIDs, `

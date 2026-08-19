@@ -31,21 +31,3 @@ func (r *StartScreenColumnsRepository) List() ([]domain.StartScreenColumn, error
 	}
 	return columns, nil
 }
-
-// Replace 是全量替换：sort_order 按传入顺序写入。
-func (r *StartScreenColumnsRepository) Replace(columns []domain.StartScreenColumnWrite) error {
-	tx, err := r.db.Beginx()
-	if err != nil {
-		return fmt.Errorf("begin start screen columns replace: %w", err)
-	}
-	defer tx.Rollback()
-
-	if err := replaceStartScreenColumns(tx, columns); err != nil {
-		return fmt.Errorf("replace start screen columns: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit start screen columns replace: %w", err)
-	}
-	return nil
-}

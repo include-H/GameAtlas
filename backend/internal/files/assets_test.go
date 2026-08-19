@@ -143,11 +143,11 @@ func TestAssetStoreMoveToPermanentRejectsOtherGamePath(t *testing.T) {
 		return png.Encode(w, m)
 	})
 
-	if _, err := store.MoveToPermanent(
+	if _, _, err := store.MoveToPermanentWithStatus(
 		"/assets/game-b/44444444-4444-4444-8444-444444444444.png",
 		"game-a",
 	); !errors.Is(err, ErrInvalidAssetPath) {
-		t.Fatalf("MoveToPermanent error = %v, want ErrInvalidAssetPath", err)
+		t.Fatalf("MoveToPermanentWithStatus error = %v, want ErrInvalidAssetPath", err)
 	}
 }
 

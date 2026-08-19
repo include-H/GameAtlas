@@ -16,19 +16,6 @@ func NewWikiRepository(db *sqlx.DB) *WikiRepository {
 	return &WikiRepository{db: db}
 }
 
-func (r *WikiRepository) Get(gameID int64) (*domain.Game, error) {
-	var game domain.Game
-	err := r.db.Get(&game, `
-		SELECT id, title, wiki_content, updated_at
-		FROM games
-		WHERE id = ?
-	`, gameID)
-	if err != nil {
-		return nil, err
-	}
-	return &game, nil
-}
-
 func (r *WikiRepository) Update(gameID int64, content string, changeSummary *string, historyLimit int) (*domain.Game, error) {
 	tx, err := r.db.Beginx()
 	if err != nil {
