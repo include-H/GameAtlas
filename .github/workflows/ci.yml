@@ -62,5 +62,8 @@ jobs:
       - name: Download Go dependencies
         run: go mod download
 
+      - name: Install deadcode
+        run: go install golang.org/x/tools/cmd/deadcode@v0.47.0
+
       - name: Run backend checks
         run: bash check.sh

@@ -26,7 +26,7 @@ Prerequisites: Go 1.22+, Node.js, npm, curl.
 | Task | Command | Working Dir |
 |------|---------|-------------|
 | Backend start | `go run ./cmd/server` | `backend/` |
-| Backend tests+vet | `bash check.sh` | `backend/` |
+| Backend tests+vet+deadcode | `bash check.sh` | `backend/` |
 | Backend tests only | `go test ./...` | `backend/` |
 | Run single backend test | `go test ./internal/services -run TestName` | `backend/` |
 | Frontend dev server | `npm run dev` | `frontend/` |
@@ -101,7 +101,7 @@ Vite config (`vite.config.ts`):
 ### Pre-commit Checks
 - Frontend: `npm run lint` must pass
 - Backend: `cd backend && bash check.sh` must pass
-- `check.sh` sets `GODEBUG=goindex=0` to work around Go 1.22.x goindex bug on some distros
+- `check.sh` sets `GODEBUG=goindex=0` to work around Go 1.22.x goindex bug on some distros, and appends a deadcode check that fails if it finds unreachable functions (auto-installs pinned `golang.org/x/tools/cmd/deadcode@v0.47.0`; output inspected since the tool exits 0 even when reporting)
 
 ## Key Environment Variables
 
@@ -117,7 +117,7 @@ Vite config (`vite.config.ts`):
 ## Testing
 
 - **Frontend**: Vitest + jsdom. Tests in `src/**/*.test.ts`. Run: `npm run test:run`
-- **Backend**: Go std testing. Run: `go test ./...` (or `bash check.sh` for tests + vet)
+- **Backend**: Go std testing. Run: `go test ./...` (or `bash check.sh` for tests + vet + deadcode)
 - Migration changes require tests covering "new DB success + idempotent re-run"
 
 ## Important Gotchas

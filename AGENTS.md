@@ -31,7 +31,7 @@ export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 | Task | Command | Working Dir |
 |------|---------|-------------|
 | Backend start | `go run ./cmd/server` | `backend/` |
-| Backend tests+vet | `bash check.sh` | `backend/` |
+| Backend tests+vet+deadcode | `bash check.sh` | `backend/` |
 | Backend tests only | `go test ./...` | `backend/` |
 | Frontend dev server | `npm run dev` | `frontend/` |
 | Frontend build | `npm run build` (runs `vue-tsc --noEmit && vite build`) | `frontend/` |
@@ -136,7 +136,7 @@ Outputs to `release/game-release-<version>/`. The script:
 ### Pre-commit Checks
 - Frontend: `npm run lint` must pass
 - Backend: `cd backend && bash check.sh` must pass
-- `check.sh` sets `GODEBUG=goindex=0` to work around the Go 1.22.x goindex bug on some distros (retained harmlessly on newer Go)
+- `check.sh` sets `GODEBUG=goindex=0` to work around the Go 1.22.x goindex bug on some distros (retained harmlessly on newer Go), and appends a deadcode check that fails the build if it finds unreachable functions. `deadcode` is auto-installed (pinned `golang.org/x/tools/cmd/deadcode@v0.47.0`); it exits 0 even when reporting, so the output is inspected and a non-empty result is a hard fail.
 
 ## Key Environment Variables
 
@@ -152,7 +152,7 @@ Outputs to `release/game-release-<version>/`. The script:
 ## Testing
 
 - **Frontend**: Vitest + jsdom. Tests in `src/**/*.test.ts`. Run: `npm run test:run`
-- **Backend**: Go std testing. Run: `go test ./...` (or `bash check.sh` for tests + vet)
+- **Backend**: Go std testing. Run: `go test ./...` (or `bash check.sh` for tests + vet + deadcode)
 - Migration changes require tests covering "new DB success + idempotent re-run"
 
 ## 排错方法论（Debugging Heuristics）
