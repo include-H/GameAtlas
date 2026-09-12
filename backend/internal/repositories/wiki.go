@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/jmoiron/sqlx"
 
@@ -16,17 +17,29 @@ func NewWikiRepository(db *sqlx.DB) *WikiRepository {
 	return &WikiRepository{db: db}
 }
 
-func (r *WikiRepository) Update(gameID int64, content string, changeSummary *string, historyLimit int) (*domain.Game, error) {
+func (r *WikiRepository) Update(gameID int64, content string, changeSummary *string, summary *string, historyLimit int) (*domain.Game, error) {
 	tx, err := r.db.Beginx()
 	if err != nil {
 		return nil, fmt.Errorf("begin wiki update: %w", err)
 	}
 
-	if _, err := tx.Exec(`
-		UPDATE games
-		SET wiki_content = ?, updated_at = CURRENT_TIMESTAMP
-		WHERE id = ?
-	`, content, gameID); err != nil {
+	setClauses := []string{"wiki_content = ?", "updated_at = CURRENT_TIMESTAMP"}
+	args := []any{content}
+	if summary != nil {
+		// 简介给了就覆盖；空白清成 NULL，和聚合更新里 trimStringPtr 的语义一致。
+		setClauses = append(setClauses, "summary = ?")
+		if *summary == "" {
+			args = append(args, nil)
+		} else {
+			args = append(args, *summary)
+		}
+	}
+	args = append(args, gameID)
+
+	if _, err := tx.Exec(
+		fmt.Sprintf("UPDATE games SET %s WHERE id = ?", strings.Join(setClauses, ", ")),
+		args...,
+	); err != nil {
 		_ = tx.Rollback()
 		return nil, fmt.Errorf("update wiki content: %w", err)
 	}

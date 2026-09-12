@@ -170,6 +170,27 @@ type GamesTimelineParams struct {
 	IncludeAll bool
 }
 
+// GamesRecentParams 是「最近入库」同步查询参数：Days 窗口取 created_at，Limit 截断条数。
+type GamesRecentParams struct {
+	Days       int
+	Limit      int
+	IncludeAll bool
+}
+
+// SyncGame 是给外部同步端（WikiAltas）的精简游戏投影：只带建档/挂链需要的字段。
+type SyncGame struct {
+	PublicID    string  `db:"public_id"`
+	Title       string  `db:"title"`
+	TitleAlt    *string `db:"title_alt"`
+	Visibility  string  `db:"visibility"`
+	ReleaseDate *string `db:"release_date"`
+	CoverImage  *string `db:"cover_image"`
+	SeriesID    *int64  `db:"series_id"`
+	SeriesName  *string `db:"series_name"`
+	CreatedAt   string  `db:"created_at"`
+	UpdatedAt   string  `db:"updated_at"`
+}
+
 type PendingGroupCounts struct {
 	MissingAssets   int `db:"missing_assets"`
 	MissingWiki     int `db:"missing_wiki"`
@@ -264,6 +285,8 @@ type NewAssetEntry struct {
 type WikiWriteInput struct {
 	Content       string
 	ChangeSummary *string
+	// Summary 为可选简介：nil = 不修改，空白 = 清空，有值 = 覆盖。
+	Summary *string
 }
 
 type WikiHistoryEntry struct {

@@ -102,6 +102,8 @@ func New(cfg config.Config, db *sqlx.DB) *gin.Engine {
 	api.GET("/games/timeline", gamesHandler.ListTimeline)
 	api.GET("/games/stats", gamesHandler.Stats)
 	api.GET("/games/preview-videos", gamesHandler.ListPreviewVideos)
+	api.GET("/games/all", gamesHandler.ListSyncAll)
+	api.GET("/games/recent", gamesHandler.ListSyncRecent)
 	api.GET("/games/:publicId", gamesHandler.Get)
 	api.POST("/games", gamesHandler.Create)
 	api.PUT("/games/:publicId/aggregate", gamesHandler.UpdateAggregate)

@@ -113,6 +113,19 @@ type timelineGameItemResponse struct {
 	BannerImage *string `json:"banner_image"`
 }
 
+// syncGameResponse 是 /games/all 与 /games/recent 的精简投影，供 WikiAltas 拉取建档建议。
+type syncGameResponse struct {
+	PublicID    string              `json:"public_id"`
+	Title       string              `json:"title"`
+	TitleAlt    *string             `json:"title_alt"`
+	Visibility  string              `json:"visibility"`
+	ReleaseDate *string             `json:"release_date"`
+	CoverImage  *string             `json:"cover_image"`
+	Series      *gameSeriesResponse `json:"series"`
+	CreatedAt   string              `json:"created_at"`
+	UpdatedAt   string              `json:"updated_at"`
+}
+
 type timelinePaginationResponse struct {
 	Limit      int    `json:"limit"`
 	HasMore    bool   `json:"hasMore"`

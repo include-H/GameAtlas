@@ -61,7 +61,14 @@ func (s *WikiService) Update(gameID int64, input domain.WikiWriteInput) (*WikiDo
 
 	content := strings.TrimSpace(input.Content)
 	changeSummary := trimStringPtr(input.ChangeSummary)
-	game, err := s.wikiRepo.Update(gameID, content, changeSummary, s.wikiHistoryLimit)
+	// 2026-09-12: 简介是可选的反哺字段，三态进——缺省(nil)不动、空白清空、有值覆盖。
+	// "给了但为空白"保留成非 nil 的空串，交给 repo 与聚合更新一样写成 NULL。
+	summary := input.Summary
+	if summary != nil {
+		trimmed := strings.TrimSpace(*summary)
+		summary = &trimmed
+	}
+	game, err := s.wikiRepo.Update(gameID, content, changeSummary, summary, s.wikiHistoryLimit)
 	if err != nil {
 		return nil, normalizeRepoError(err)
 	}

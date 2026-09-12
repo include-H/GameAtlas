@@ -127,6 +127,17 @@ func (s *GameCatalogService) Stats(params domain.GamesListParams) (*domain.GameS
 	return stats, nil
 }
 
+// SyncAll returns the lean full-catalog projection for external sync clients.
+func (s *GameCatalogService) SyncAll(includeAll bool) ([]domain.SyncGame, error) {
+	return s.catalogRepo.ListAllForSync(includeAll)
+}
+
+// SyncRecent returns games added within the last params.Days days.
+func (s *GameCatalogService) SyncRecent(params domain.GamesRecentParams) ([]domain.SyncGame, error) {
+	normalizeRecentParams(&params)
+	return s.catalogRepo.ListRecentForSync(params)
+}
+
 // InvalidateStatsCache clears the stats cache. Call this after game create/update/delete.
 func (s *GameCatalogService) InvalidateStatsCache() {
 	s.statsCache.Range(func(k, v any) bool {

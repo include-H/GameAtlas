@@ -205,3 +205,42 @@ func TestWikiHandlerUpdateRejectsUnknownJSONFields(t *testing.T) {
 		t.Fatalf("body = %s, want 无效的 Wiki 请求", recorder.Body.String())
 	}
 }
+
+func TestWikiHandlerUpdatePassesSummaryThrough(t *testing.T) {
+	t.Setenv("GIN_MODE", gin.TestMode)
+
+	db := openGamesHandlerTestDB(t)
+	defer func() { _ = db.Close() }()
+
+	gameID := insertGamesHandlerTestGame(t, db, "wiki-summary", "Wiki Summary", "public", "")
+
+	service := services.NewWikiService(
+		repositories.NewGamesRepository(db),
+		repositories.NewWikiRepository(db),
+		10,
+	)
+	handler := NewWikiHandler(service)
+
+	recorder := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(recorder)
+	context.Request = httptest.NewRequest(http.MethodPut, "/api/games/wiki-summary/wiki", strings.NewReader(`{"content":"# Demo","summary":" 简介文本 "}`))
+	context.Request.Header.Set("Content-Type", "application/json")
+	context.Params = gin.Params{{Key: "publicId", Value: "wiki-summary"}}
+	context.Set("is_admin", true)
+
+	handler.Update(context)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+
+	var row struct {
+		Summary *string `db:"summary"`
+	}
+	if err := db.Get(&row, `SELECT summary FROM games WHERE id = ?`, gameID); err != nil {
+		t.Fatalf("load summary: %v", err)
+	}
+	if row.Summary == nil || *row.Summary != "简介文本" {
+		t.Fatalf("summary = %v, want 简介文本", row.Summary)
+	}
+}

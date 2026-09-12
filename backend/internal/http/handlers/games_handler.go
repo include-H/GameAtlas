@@ -94,6 +94,47 @@ func (h *GamesHandler) ListTimeline(c *gin.Context) {
 	})
 }
 
+// ListSyncAll returns the full lean catalog for external sync clients (WikiAltas).
+// 2026-09-12: 整个接口受密码保护——可能拉出私有（GalGame）内容，匿名先于一切解析拒绝。
+func (h *GamesHandler) ListSyncAll(c *gin.Context) {
+	if !requireAdmin(c) {
+		return
+	}
+	games, err := h.catalog.SyncAll(true)
+	if err != nil {
+		writeServiceError(c, err, "无效的游戏请求")
+		return
+	}
+	writeJSONSuccess(c, http.StatusOK, toSyncGameResponses(games))
+}
+
+// ListSyncRecent returns games created within the last N days (default 7).
+// 2026-09-12: 同 ListSyncAll，整接口受密码保护。
+func (h *GamesHandler) ListSyncRecent(c *gin.Context) {
+	if !requireAdmin(c) {
+		return
+	}
+	days, ok := parseGamesListIntQuery(c, "days", 7)
+	if !ok {
+		return
+	}
+	limit, ok := parseGamesListIntQuery(c, "limit", 100)
+	if !ok {
+		return
+	}
+
+	games, err := h.catalog.SyncRecent(domain.GamesRecentParams{
+		Days:       days,
+		Limit:      limit,
+		IncludeAll: true,
+	})
+	if err != nil {
+		writeServiceError(c, err, "无效的游戏请求")
+		return
+	}
+	writeJSONSuccess(c, http.StatusOK, toSyncGameResponses(games))
+}
+
 func (h *GamesHandler) Stats(c *gin.Context) {
 	params := domain.GamesListParams{
 		Page:       1,

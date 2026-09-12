@@ -47,6 +47,28 @@ func toTimelineGameItemResponse(game domain.TimelineGame) timelineGameItemRespon
 	}
 }
 
+func toSyncGameResponse(game domain.SyncGame) syncGameResponse {
+	return syncGameResponse{
+		PublicID:    game.PublicID,
+		Title:       game.Title,
+		TitleAlt:    game.TitleAlt,
+		Visibility:  game.Visibility,
+		ReleaseDate: game.ReleaseDate,
+		CoverImage:  game.CoverImage,
+		Series:      toGameSeriesResponse(game.SeriesID, game.SeriesName),
+		CreatedAt:   game.CreatedAt,
+		UpdatedAt:   game.UpdatedAt,
+	}
+}
+
+func toSyncGameResponses(games []domain.SyncGame) []syncGameResponse {
+	result := make([]syncGameResponse, 0, len(games))
+	for _, game := range games {
+		result = append(result, toSyncGameResponse(game))
+	}
+	return result
+}
+
 // toGamesListPaginationResponse selects the /games pagination contract by list mode:
 // pending=true keeps total/limit for the workbench's traditional pagination; every
 // other mode serves the infinite-scroll shape without total/limit.

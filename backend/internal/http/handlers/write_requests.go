@@ -11,6 +11,7 @@ type metadataWriteRequest struct {
 type wikiWriteRequest struct {
 	Content       string  `json:"content"`
 	ChangeSummary *string `json:"change_summary"`
+	Summary       *string `json:"summary"`
 }
 
 func (request metadataWriteRequest) toInput() domain.MetadataWriteInput {
@@ -25,5 +26,6 @@ func (request wikiWriteRequest) toInput() domain.WikiWriteInput {
 	return domain.WikiWriteInput{
 		Content:       request.Content,
 		ChangeSummary: request.ChangeSummary,
+		Summary:       request.Summary,
 	}
 }

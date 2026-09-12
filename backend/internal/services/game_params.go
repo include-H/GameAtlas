@@ -58,3 +58,18 @@ func normalizeTimelineParams(params *domain.GamesTimelineParams) error {
 
 	return nil
 }
+
+func normalizeRecentParams(params *domain.GamesRecentParams) {
+	if params.Days <= 0 {
+		params.Days = 7
+	}
+	if params.Days > 365 {
+		params.Days = 365
+	}
+	if params.Limit <= 0 {
+		params.Limit = 100
+	}
+	if params.Limit > 500 {
+		params.Limit = 500
+	}
+}
