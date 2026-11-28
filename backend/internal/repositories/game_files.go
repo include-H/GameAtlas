@@ -1,0 +1,67 @@
+package repositories
+
+import (
+	"fmt"
+
+	"github.com/jmoiron/sqlx"
+
+	"github.com/hao/game/internal/domain"
+)
+
+type GameFilesRepository struct {
+	db *sqlx.DB
+}
+
+func NewGameFilesRepository(db *sqlx.DB) *GameFilesRepository {
+	return &GameFilesRepository{db: db}
+}
+
+func (r *GameFilesRepository) ListByGameID(gameID int64) ([]domain.GameFile, error) {
+	var files []domain.GameFile
+	err := r.db.Select(&files, `
+		SELECT id, game_id, file_path, label, notes, size_bytes, sort_order, created_at, updated_at, source_created_at
+		FROM game_files
+		WHERE game_id = ?
+		ORDER BY sort_order ASC, id ASC
+	`, gameID)
+	if err != nil {
+		return nil, fmt.Errorf("list game files: %w", err)
+	}
+	return files, nil
+}
+
+func (r *GameFilesRepository) GetByID(gameID, fileID int64) (*domain.GameFile, error) {
+	var file domain.GameFile
+	err := r.db.Get(&file, `
+		SELECT id, game_id, file_path, label, notes, size_bytes, sort_order, created_at, updated_at, source_created_at
+		FROM game_files
+		WHERE game_id = ? AND id = ?
+	`, gameID, fileID)
+	if err != nil {
+		return nil, err
+	}
+	return &file, nil
+}
+
+func (r *GameFilesRepository) UpdateFileSizeAndDate(fileID int64, sizeBytes int64, sourceCreatedAt string) error {
+	_, err := r.db.Exec(`
+		UPDATE game_files SET size_bytes = ?, source_created_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
+	`, sizeBytes, sourceCreatedAt, fileID)
+	if err != nil {
+		return fmt.Errorf("update file size and date: %w", err)
+	}
+	return nil
+}
+
+func (r *GameFilesRepository) ListAll() ([]domain.GameFile, error) {
+	var files []domain.GameFile
+	err := r.db.Select(&files, `
+		SELECT id, game_id, file_path, label, notes, size_bytes, sort_order, created_at, updated_at, source_created_at
+		FROM game_files
+		ORDER BY id ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("list all game files: %w", err)
+	}
+	return files, nil
+}

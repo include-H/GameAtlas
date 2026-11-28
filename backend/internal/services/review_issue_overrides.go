@@ -1,0 +1,75 @@
+package services
+
+import (
+	"strings"
+
+	"github.com/hao/game/internal/domain"
+	"github.com/hao/game/internal/repositories"
+)
+
+type ReviewIssueOverrideService struct {
+	gamesRepo     gameDetailReadRepository
+	overridesRepo *repositories.ReviewIssueOverrideRepository
+}
+
+func NewReviewIssueOverrideService(
+	gamesRepo gameDetailReadRepository,
+	overridesRepo *repositories.ReviewIssueOverrideRepository,
+) *ReviewIssueOverrideService {
+	return &ReviewIssueOverrideService{
+		gamesRepo:     gamesRepo,
+		overridesRepo: overridesRepo,
+	}
+}
+
+func (s *ReviewIssueOverrideService) ResolveGameID(publicID string) (int64, error) {
+	id, err := s.gamesRepo.ResolveIDByPublicID(publicID)
+	if err != nil {
+		return 0, normalizeRepoError(err)
+	}
+	return id, nil
+}
+
+func (s *ReviewIssueOverrideService) Ignore(gameID int64, issueKey string, reason *string) (*domain.ReviewIssueOverride, error) {
+	if _, err := s.gamesRepo.GetByID(gameID); err != nil {
+		return nil, normalizeRepoError(err)
+	}
+
+	normalizedIssueKey, normalizedReason, err := normalizeReviewOverrideInput(issueKey, reason)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.overridesRepo.Upsert(gameID, normalizedIssueKey, domain.ReviewIssueStatusIgnored, normalizedReason)
+}
+
+func (s *ReviewIssueOverrideService) Delete(gameID int64, issueKey string) error {
+	if _, err := s.gamesRepo.GetByID(gameID); err != nil {
+		return normalizeRepoError(err)
+	}
+
+	normalizedIssueKey, _, err := normalizeReviewOverrideInput(issueKey, nil)
+	if err != nil {
+		return err
+	}
+
+	return s.overridesRepo.Delete(gameID, normalizedIssueKey)
+}
+
+func normalizeReviewOverrideInput(issueKey string, reason *string) (string, *string, error) {
+	normalizedIssueKey := strings.TrimSpace(issueKey)
+	if !domain.IsAllowedPendingIssueDetail(normalizedIssueKey) {
+		return "", nil, domain.ErrValidation
+	}
+
+	if reason == nil {
+		return normalizedIssueKey, nil, nil
+	}
+
+	trimmed := strings.TrimSpace(*reason)
+	if trimmed == "" {
+		return normalizedIssueKey, nil, nil
+	}
+
+	return normalizedIssueKey, &trimmed, nil
+}

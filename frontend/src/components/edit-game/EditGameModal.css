@@ -1,0 +1,68 @@
+:deep(.arco-modal-header .arco-modal-title) {
+  font-weight: 700;
+}
+
+:deep(.arco-form-item-label-col > label) {
+  font-weight: 700;
+}
+
+/* This vertical item contains a composite control that should use the modal width. */
+.save-path-form-item :deep(.arco-form-item-wrapper-col),
+.save-path-form-item :deep(.arco-form-item-content),
+.save-path-form-item :deep(.arco-form-item-content-wrapper) {
+  width: 100%;
+}
+
+/* Keep EditGameModal text-buttons aligned with global typography color tokens. */
+:deep(.arco-btn.arco-btn-text) {
+  color: var(--color-text-2);
+}
+
+:deep(.arco-btn.arco-btn-text:hover) {
+  color: var(--color-text-1);
+  background-color: var(--color-border-2);
+}
+
+:deep(.arco-btn.arco-btn-text.arco-btn-status-danger) {
+  color: var(--color-danger-6);
+}
+
+:deep(.arco-btn.arco-btn-text.arco-btn-status-danger:hover) {
+  background-color: color-mix(in srgb, var(--color-danger-6) 10%, transparent);
+}
+
+.file-paths-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.summary-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  font-weight: 700;
+}
+
+.field-label-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.w-full {
+  width: 100%;
+}
+
+:deep(.w-full.arco-picker) {
+  width: 100% !important;
+}
+
+.edit-modal-footer {
+  justify-content: flex-end;
+  width: 100%;
+}

@@ -1,0 +1,319 @@
+package domain
+
+type PendingIssueKey string
+type PendingIssueDetailKey string
+
+// 2026-05-09: ReviewIssueStatusIgnored is the override status value stored in
+// game_review_issue_overrides. Keeping it as a domain constant ensures that
+// the canonical value is defined once, even though the SQL repository layer
+// must still use the literal string in queries.
+const ReviewIssueStatusIgnored = "ignored"
+
+const (
+	PendingIssueMissingAssets   PendingIssueKey = "missing-assets"
+	PendingIssueMissingWiki     PendingIssueKey = "missing-wiki"
+	PendingIssueMissingFiles    PendingIssueKey = "missing-files"
+	PendingIssueMissingMetadata PendingIssueKey = "missing-metadata"
+)
+
+const (
+	PendingIssueDetailMissingCover       PendingIssueDetailKey = "missing-cover"
+	PendingIssueDetailMissingBanner      PendingIssueDetailKey = "missing-banner"
+	PendingIssueDetailMissingScreenshots PendingIssueDetailKey = "missing-screenshots"
+	PendingIssueDetailMissingLogo        PendingIssueDetailKey = "missing-logo"
+	PendingIssueDetailMissingVideo       PendingIssueDetailKey = "missing-video"
+	PendingIssueDetailMissingWikiContent PendingIssueDetailKey = "missing-wiki-content"
+	PendingIssueDetailMissingFilesList   PendingIssueDetailKey = "missing-files-list"
+	PendingIssueDetailMissingDeveloper   PendingIssueDetailKey = "missing-developer"
+	PendingIssueDetailMissingPublisher   PendingIssueDetailKey = "missing-publisher"
+	PendingIssueDetailMissingSummary     PendingIssueDetailKey = "missing-summary"
+)
+
+type PendingIssueDefinition struct {
+	Key         PendingIssueKey
+	Label       string
+	Description string
+}
+
+type PendingIssueDetailDefinition struct {
+	Key   PendingIssueDetailKey
+	Label string
+	Group PendingIssueKey
+}
+
+type PendingIssueDetailState struct {
+	Key     PendingIssueDetailKey
+	Group   PendingIssueKey
+	Ignored bool
+	Reason  *string
+}
+
+type PendingIssueEvaluation struct {
+	Groups  []PendingIssueKey
+	Details []PendingIssueDetailState
+	Severe  bool
+}
+
+type PendingIssueCatalog struct {
+	Groups  []PendingIssueDefinition
+	Details []PendingIssueDetailDefinition
+}
+
+type PendingIssueCountSummary struct {
+	Groups       map[PendingIssueKey]int
+	IgnoredTotal int
+}
+
+type PendingIssueSeverityPolicy struct {
+	MinVisibleDetails int
+	SevereIfAnyGroup  []PendingIssueKey
+	SevereIfAllGroups [][]PendingIssueKey
+}
+
+var pendingIssueDefinitions = []PendingIssueDefinition{
+	{Key: PendingIssueMissingAssets, Label: "缺少图片或视频", Description: "封面、横幅、截图或预告片未补齐"},
+	{Key: PendingIssueMissingWiki, Label: "缺少 Wiki", Description: "还没有游戏介绍内容"},
+	{Key: PendingIssueMissingFiles, Label: "缺少文件", Description: "还没有可下载文件条目"},
+	{Key: PendingIssueMissingMetadata, Label: "基础信息不完整", Description: "开发商、发行商或简介缺失"},
+}
+
+var pendingIssueDetailDefinitions = []PendingIssueDetailDefinition{
+	{Key: PendingIssueDetailMissingCover, Label: "缺封面", Group: PendingIssueMissingAssets},
+	{Key: PendingIssueDetailMissingBanner, Label: "缺横幅", Group: PendingIssueMissingAssets},
+	{Key: PendingIssueDetailMissingScreenshots, Label: "缺截图", Group: PendingIssueMissingAssets},
+	{Key: PendingIssueDetailMissingLogo, Label: "缺 Logo", Group: PendingIssueMissingAssets},
+	{Key: PendingIssueDetailMissingVideo, Label: "缺预告片", Group: PendingIssueMissingAssets},
+	{Key: PendingIssueDetailMissingWikiContent, Label: "缺 Wiki 内容", Group: PendingIssueMissingWiki},
+	{Key: PendingIssueDetailMissingFilesList, Label: "缺下载文件", Group: PendingIssueMissingFiles},
+	{Key: PendingIssueDetailMissingDeveloper, Label: "缺开发商", Group: PendingIssueMissingMetadata},
+	{Key: PendingIssueDetailMissingPublisher, Label: "缺发行商", Group: PendingIssueMissingMetadata},
+	{Key: PendingIssueDetailMissingSummary, Label: "缺简介", Group: PendingIssueMissingMetadata},
+}
+
+var pendingIssueSeverityPolicy = PendingIssueSeverityPolicy{
+	MinVisibleDetails: 3,
+	SevereIfAnyGroup: []PendingIssueKey{
+		PendingIssueMissingFiles,
+	},
+	SevereIfAllGroups: [][]PendingIssueKey{
+		{PendingIssueMissingAssets, PendingIssueMissingWiki},
+	},
+}
+
+var pendingIssueDefinitionMap = func() map[PendingIssueKey]PendingIssueDefinition {
+	items := make(map[PendingIssueKey]PendingIssueDefinition, len(pendingIssueDefinitions))
+	for _, item := range pendingIssueDefinitions {
+		items[item.Key] = item
+	}
+	return items
+}()
+
+var pendingIssueDetailDefinitionMap = func() map[PendingIssueDetailKey]PendingIssueDetailDefinition {
+	items := make(map[PendingIssueDetailKey]PendingIssueDetailDefinition, len(pendingIssueDetailDefinitions))
+	for _, item := range pendingIssueDetailDefinitions {
+		items[item.Key] = item
+	}
+	return items
+}()
+
+func PendingIssueCatalogDefinitions() PendingIssueCatalog {
+	return PendingIssueCatalog{
+		Groups:  append([]PendingIssueDefinition(nil), pendingIssueDefinitions...),
+		Details: append([]PendingIssueDetailDefinition(nil), pendingIssueDetailDefinitions...),
+	}
+}
+
+func PendingIssueSeverityRules() PendingIssueSeverityPolicy {
+	policy := PendingIssueSeverityPolicy{
+		MinVisibleDetails: pendingIssueSeverityPolicy.MinVisibleDetails,
+		SevereIfAnyGroup:  append([]PendingIssueKey(nil), pendingIssueSeverityPolicy.SevereIfAnyGroup...),
+	}
+	if len(pendingIssueSeverityPolicy.SevereIfAllGroups) == 0 {
+		return policy
+	}
+	policy.SevereIfAllGroups = make([][]PendingIssueKey, 0, len(pendingIssueSeverityPolicy.SevereIfAllGroups))
+	for _, groupSet := range pendingIssueSeverityPolicy.SevereIfAllGroups {
+		policy.SevereIfAllGroups = append(policy.SevereIfAllGroups, append([]PendingIssueKey(nil), groupSet...))
+	}
+	return policy
+}
+
+func IsAllowedPendingIssueFilter(value string) bool {
+	if value == "" {
+		return false
+	}
+	if _, ok := pendingIssueDefinitionMap[PendingIssueKey(value)]; ok {
+		return true
+	}
+	_, ok := pendingIssueDetailDefinitionMap[PendingIssueDetailKey(value)]
+	return ok
+}
+
+func IsAllowedPendingIssueDetail(value string) bool {
+	if value == "" {
+		return false
+	}
+	_, ok := pendingIssueDetailDefinitionMap[PendingIssueDetailKey(value)]
+	return ok
+}
+
+func PendingIssueFilterMatches(filter string, detailKey PendingIssueDetailKey) bool {
+	if filter == "" {
+		return false
+	}
+	detail, ok := pendingIssueDetailDefinitionMap[detailKey]
+	if !ok {
+		return false
+	}
+	return filter == string(detailKey) || filter == string(detail.Group)
+}
+
+func IsPendingIssueSevere(groups []PendingIssueKey, visibleDetailCount int) bool {
+	if visibleDetailCount >= pendingIssueSeverityPolicy.MinVisibleDetails {
+		return true
+	}
+
+	visibleGroups := make(map[PendingIssueKey]struct{}, len(groups))
+	for _, group := range groups {
+		visibleGroups[group] = struct{}{}
+	}
+
+	for _, group := range pendingIssueSeverityPolicy.SevereIfAnyGroup {
+		if _, ok := visibleGroups[group]; ok {
+			return true
+		}
+	}
+
+	for _, requiredGroups := range pendingIssueSeverityPolicy.SevereIfAllGroups {
+		matched := true
+		for _, group := range requiredGroups {
+			if _, ok := visibleGroups[group]; !ok {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return true
+		}
+	}
+
+	return false
+}
+
+type pendingIssueGameFields struct {
+	Summary           *string
+	CoverImage        *string
+	BannerImage       *string
+	WikiContent       *string
+	PrimaryScreenshot *string
+	ScreenshotCount   int64
+	LogoCount         int64
+	VideoCount        int64
+	FileCount         int64
+	DeveloperCount    int64
+	PublisherCount    int64
+}
+
+func EvaluatePendingIssues(game Game, screenshotCount int64, logoCount int64, videoCount int64, fileCount int64, developerCount int64, publisherCount int64, ignoredReasons map[PendingIssueDetailKey]*string) PendingIssueEvaluation {
+	return evaluatePendingIssues(pendingIssueGameFields{
+		Summary:           game.Summary,
+		CoverImage:        game.CoverImage,
+		BannerImage:       game.BannerImage,
+		WikiContent:       game.WikiContent,
+		PrimaryScreenshot: game.PrimaryScreenshot,
+		ScreenshotCount:   screenshotCount,
+		LogoCount:         logoCount,
+		VideoCount:        videoCount,
+		FileCount:         fileCount,
+		DeveloperCount:    developerCount,
+		PublisherCount:    publisherCount,
+	}, ignoredReasons)
+}
+
+func EvaluatePendingIssuesForListItem(game GameListItem, ignoredReasons map[PendingIssueDetailKey]*string) PendingIssueEvaluation {
+	return evaluatePendingIssues(pendingIssueGameFields{
+		Summary:           game.Summary,
+		CoverImage:        game.CoverImage,
+		BannerImage:       game.BannerImage,
+		WikiContent:       game.WikiContent,
+		PrimaryScreenshot: game.PrimaryScreenshot,
+		ScreenshotCount:   game.ScreenshotCount,
+		LogoCount:         game.LogoCount,
+		VideoCount:        game.VideoCount,
+		FileCount:         game.FileCount,
+		DeveloperCount:    game.DeveloperCount,
+		PublisherCount:    game.PublisherCount,
+	}, ignoredReasons)
+}
+
+// 2026-05-09: A-6 审查结论 — 此处的 Go 代码判定与 repository 层的 SQL 条件判定逻辑
+// 等价。两者服务于不同上下文（运行时评估 vs 数据库过滤），保留双重定义而非统一。
+func evaluatePendingIssues(game pendingIssueGameFields, ignoredReasons map[PendingIssueDetailKey]*string) PendingIssueEvaluation {
+	details := make([]PendingIssueDetailState, 0, len(pendingIssueDetailDefinitions))
+	visibleGroups := make(map[PendingIssueKey]struct{}, len(pendingIssueDefinitions))
+	visibleDetailCount := 0
+
+	appendDetail := func(key PendingIssueDetailKey) {
+		definition, ok := pendingIssueDetailDefinitionMap[key]
+		if !ok {
+			return
+		}
+		reason, ignored := ignoredReasons[key]
+		details = append(details, PendingIssueDetailState{
+			Key:     key,
+			Group:   definition.Group,
+			Ignored: ignored,
+			Reason:  reason,
+		})
+		if !ignored {
+			visibleGroups[definition.Group] = struct{}{}
+			visibleDetailCount += 1
+		}
+	}
+
+	hasMeaningfulWikiContent := game.WikiContent != nil && *game.WikiContent != ""
+
+	if game.CoverImage == nil || *game.CoverImage == "" {
+		appendDetail(PendingIssueDetailMissingCover)
+	}
+	if game.BannerImage == nil || *game.BannerImage == "" {
+		appendDetail(PendingIssueDetailMissingBanner)
+	}
+	if game.ScreenshotCount <= 0 && (game.PrimaryScreenshot == nil || *game.PrimaryScreenshot == "") {
+		appendDetail(PendingIssueDetailMissingScreenshots)
+	}
+	if game.LogoCount <= 0 {
+		appendDetail(PendingIssueDetailMissingLogo)
+	}
+	if game.VideoCount <= 0 {
+		appendDetail(PendingIssueDetailMissingVideo)
+	}
+	if !hasMeaningfulWikiContent {
+		appendDetail(PendingIssueDetailMissingWikiContent)
+	}
+	if game.FileCount <= 0 {
+		appendDetail(PendingIssueDetailMissingFilesList)
+	}
+	if game.DeveloperCount <= 0 {
+		appendDetail(PendingIssueDetailMissingDeveloper)
+	}
+	if game.PublisherCount <= 0 {
+		appendDetail(PendingIssueDetailMissingPublisher)
+	}
+	if game.Summary == nil || *game.Summary == "" {
+		appendDetail(PendingIssueDetailMissingSummary)
+	}
+
+	groups := make([]PendingIssueKey, 0, len(pendingIssueDefinitions))
+	for _, definition := range pendingIssueDefinitions {
+		if _, ok := visibleGroups[definition.Key]; ok {
+			groups = append(groups, definition.Key)
+		}
+	}
+
+	return PendingIssueEvaluation{
+		Groups:  groups,
+		Details: details,
+		Severe:  IsPendingIssueSevere(groups, visibleDetailCount),
+	}
+}

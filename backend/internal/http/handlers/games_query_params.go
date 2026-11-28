@@ -1,0 +1,201 @@
+package handlers
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/hao/game/internal/domain"
+)
+
+func decodeGamesListParams(c *gin.Context) (domain.GamesListParams, bool) {
+	page, ok := parseGamesListIntQuery(c, "page", 1)
+	if !ok {
+		return domain.GamesListParams{}, false
+	}
+	if page <= 0 {
+		page = 1
+	}
+	limit, ok := parseGamesListIntQuery(c, "limit", 24)
+	if !ok {
+		return domain.GamesListParams{}, false
+	}
+	if limit <= 0 {
+		limit = 24
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	seriesID, ok := parseGamesListInt64Query(c, "series", 0)
+	if !ok {
+		return domain.GamesListParams{}, false
+	}
+	pendingRecentDays, ok := parseGamesListIntQuery(c, "pending_recent_days", 0)
+	if !ok {
+		return domain.GamesListParams{}, false
+	}
+	sortSeed, ok := parseGamesListInt64Query(c, "seed", 0)
+	if !ok {
+		return domain.GamesListParams{}, false
+	}
+
+	params := domain.GamesListParams{
+		Page:              page,
+		Limit:             limit,
+		Search:            c.Query("search"),
+		SeriesID:          seriesID,
+		PendingIssue:      strings.TrimSpace(c.Query("pending_issue")),
+		PendingRecentDays: pendingRecentDays,
+		Sort:              strings.TrimSpace(c.Query("sort")),
+		Order:             strings.TrimSpace(c.Query("order")),
+		SortSeed:          sortSeed,
+		IncludeAll:        isAdminRequest(c),
+	}
+
+	// 2026-05-01: keep list query defaults and transport validation at decode time so
+	// handler-visible semantics stay explicit and the catalog service no longer hides
+	// page/limit/sort/order/pending_issue fallback behavior for HTTP callers. This is the
+	// only layer that may supply default sort/order for the HTTP contract; deeper layers
+	// must reject bad values instead of silently rewriting them.
+	if params.Sort == "" {
+		params.Sort = "updated_at"
+	} else if !domain.IsAllowedGamesListSort(params.Sort) {
+		writeGamesListQueryError(c, "sort")
+		return domain.GamesListParams{}, false
+	}
+	if params.Order == "" {
+		params.Order = "desc"
+	} else if !domain.IsAllowedGamesListOrder(params.Order) {
+		writeGamesListQueryError(c, "order")
+		return domain.GamesListParams{}, false
+	}
+	if params.PendingIssue != "" && !domain.IsAllowedPendingIssueFilter(params.PendingIssue) {
+		writeGamesListQueryError(c, "pending_issue")
+		return domain.GamesListParams{}, false
+	}
+
+	// 2026-04-04: random list order now requires an explicit transport seed.
+	// Impact: the frontend-owned route/query state remains the only place that creates this seed,
+	// so service/repository code no longer carries hidden fallback randomness.
+	if params.Sort == "random" && params.SortSeed <= 0 {
+		writeGamesListQueryError(c, "seed")
+		return domain.GamesListParams{}, false
+	}
+
+	if raw := c.Query("pending"); raw != "" {
+		value, ok := parseGamesListBoolQuery(c, "pending")
+		if !ok {
+			return domain.GamesListParams{}, false
+		}
+		params.PendingOnly = value
+	}
+	if raw := c.Query("pending_include_ignored"); raw != "" {
+		value, ok := parseGamesListBoolQuery(c, "pending_include_ignored")
+		if !ok {
+			return domain.GamesListParams{}, false
+		}
+		params.PendingIncludeIgnored = value
+	}
+	if raw := c.Query("pending_severe"); raw != "" {
+		value, ok := parseGamesListBoolQuery(c, "pending_severe")
+		if !ok {
+			return domain.GamesListParams{}, false
+		}
+		params.PendingSevereOnly = value
+	}
+	if raw := strings.TrimSpace(c.Query("visibility")); raw != "" {
+		if raw != domain.GameVisibilityPublic && raw != domain.GameVisibilityPrivate {
+			writeGamesListQueryError(c, "visibility")
+			return domain.GamesListParams{}, false
+		}
+		// 2026-05-13: visibility filter is admin-only — non-admin callers must not
+		// bypass the default public-only restriction via query parameters.
+		if params.IncludeAll {
+			params.Visibility = raw
+		}
+	}
+
+	return params, true
+}
+
+func decodeGamesTimelineRequest(c *gin.Context) (string, int64, bool) {
+	raw := strings.TrimSpace(c.Query("cursor"))
+	if raw == "" {
+		return "", 0, true
+	}
+
+	parts := strings.SplitN(raw, "|", 2)
+	if len(parts) != 2 {
+		writeJSONError(c, http.StatusBadRequest, "无效的时间线游标")
+		return "", 0, false
+	}
+
+	afterDate := strings.TrimSpace(parts[0])
+	id, err := strconv.ParseInt(strings.TrimSpace(parts[1]), 10, 64)
+	if err != nil || id <= 0 {
+		writeJSONError(c, http.StatusBadRequest, "无效的时间线游标")
+		return "", 0, false
+	}
+
+	return afterDate, id, true
+}
+
+func parseGamesTimelineIntQuery(c *gin.Context, key string, fallback int) (int, bool) {
+	raw := c.Query(key)
+	if raw == "" {
+		return fallback, true
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		writeGamesTimelineQueryError(c, key)
+		return 0, false
+	}
+	return value, true
+}
+
+func writeGamesTimelineQueryError(c *gin.Context, key string) {
+	// 2026-05-09: 统一为中文错误信息
+	writeJSONError(c, http.StatusBadRequest, "无效的时间线查询参数: "+key)
+}
+
+func parseGamesListIntQuery(c *gin.Context, key string, fallback int) (int, bool) {
+	raw := c.Query(key)
+	if raw == "" {
+		return fallback, true
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		writeGamesListQueryError(c, key)
+		return 0, false
+	}
+	return value, true
+}
+
+func parseGamesListInt64Query(c *gin.Context, key string, fallback int64) (int64, bool) {
+	raw := c.Query(key)
+	if raw == "" {
+		return fallback, true
+	}
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		writeGamesListQueryError(c, key)
+		return 0, false
+	}
+	return value, true
+}
+
+func parseGamesListBoolQuery(c *gin.Context, key string) (bool, bool) {
+	value, err := strconv.ParseBool(c.Query(key))
+	if err != nil {
+		writeGamesListQueryError(c, key)
+		return false, false
+	}
+	return value, true
+}
+
+func writeGamesListQueryError(c *gin.Context, key string) {
+	// 2026-05-09: 统一为中文错误信息
+	writeJSONError(c, http.StatusBadRequest, "无效的游戏查询参数: "+key)
+}
